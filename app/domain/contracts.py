@@ -39,6 +39,7 @@ DEMOS = [
     ({**QUERY, "deadline": 558}, None),
 ]
 COMMANDS = {
+    "record_production_run": "补录一段已完成生产的页数和实际用时，用于重排下午的预计出样。",
     "commit_proof": "为指定承印商锁定实际页数，按已有排队重算出样。",
     "release_proof": "释放本班可撤销工单，保留其他承诺排队顺位。",
     "record_delivery_metric": "从整批复盘汇总更新承印商的履约比例。",

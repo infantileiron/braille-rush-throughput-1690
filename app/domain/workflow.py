@@ -1,6 +1,7 @@
 import re
 
 from .capacity import minute_for, forecast, integer, requirements, settings
+from . import throughput
 
 
 TICKET = re.compile(r"[A-Z0-9-]{3,40}")
@@ -15,6 +16,18 @@ def _vendor(records, identity):
 
 def apply(command, payload, records, policy, context):
     config = settings(policy)
+    if command == "record_production_run":
+        vendor = _vendor(records, payload.get("id"))
+        run_id = payload.get("run_id")
+        if not isinstance(run_id, str) or not TICKET.fullmatch(run_id):
+            raise ValueError("invalid production run id")
+        pages = integer(payload.get("pages"), 1, 2000, "pages")
+        minutes = integer(payload.get("minutes"), 1, 1440, "minutes")
+        summary = throughput.record(vendor, run_id, pages, minutes)
+        updated = {**vendor, "production": summary}
+        return {"changes": [updated],
+                "response": {"id": vendor["id"], "run_id": run_id, "pages": pages,
+                             "minutes": minutes, "pages_per_hour": throughput.estimate(updated)}}
     if command == "record_delivery_metric":
         vendor = _vendor(records, payload.get("id"))
         sample = integer(payload.get("sample_size"), 10, 10000, "sample_size")

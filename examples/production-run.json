@@ -1,0 +1,10 @@
+{
+  "command": "record_production_run",
+  "payload": {
+    "id": "VN-101",
+    "run_id": "RUN-0911-A",
+    "pages": 240,
+    "minutes": 120
+  },
+  "expected_generation": 1
+}

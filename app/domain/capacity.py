@@ -1,5 +1,7 @@
 import math
 
+from . import throughput
+
 
 LANGUAGES = {"zh", "en"}
 
@@ -47,9 +49,11 @@ def forecast(vendor, requirement, config):
     if language not in vendor["languages"] or (duplex and not vendor["duplex"]) or pages > remaining:
         return None
     start = max([now, vendor["ready_minute"], *(job["ready"] for job in vendor["commitments"])])
-    ready = start + config["setup_minutes"] + math.ceil(60 * pages / vendor["pages_per_hour"])
+    speed = throughput.estimate(vendor)
+    ready = start + config["setup_minutes"] + math.ceil(60 * pages / speed)
     if ready > deadline:
         return None
     cost = (ready - now) * config["time_weight"] + (1 - vendor["on_time_ratio"]) * config["on_time_weight"]
     return {"id": vendor["id"], "contract": vendor["contract"], "start": start, "ready": ready, "capacity_pages": remaining,
-            "pages_requested": pages, "on_time_ratio": vendor["on_time_ratio"], "base_cost": round(cost, 6)}
+            "pages_requested": pages, "on_time_ratio": vendor["on_time_ratio"],
+            "pages_per_hour": speed, "base_cost": round(cost, 6)}

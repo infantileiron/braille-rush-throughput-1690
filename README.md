@@ -13,6 +13,7 @@ python3 -m app deltas --limit 4
 python3 -m app --actor demo-viewer --role viewer search examples/query.json
 python3 -m app --actor demo-viewer --role viewer search examples/dirty-query.json
 python3 -m app operate examples/operation.json --key sample-operation
+python3 -m app operate examples/production-run.json --key sample-production
 python3 -m unittest
 ```
 
@@ -26,6 +27,7 @@ python3 -m unittest
 - 09:10 为 PRF-11 承诺 VN-101 的 30 页，记录预计出样时间。
 - 09:15 新单再次重排，已承诺页数实时扣减。
 - 09:20 若稿号退回，按工单号释放承诺，再将名单交给触读组。
+- 13:20 下午加急清样按上午生产记录估算出样时刻；同一段生产分段补录后仍应被视为同一段产能。
 
 ## HTTP 服务
 
