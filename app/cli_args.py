@@ -28,6 +28,17 @@ def parser():
         edit.add_argument("--key", required=True, help="Retry key, unique per actor")
     responses = commands.add_parser("feedback", help="Record feedback on a visible result")
     responses.add_argument("input")
+    details = commands.add_parser("details", help="Memory-bounded detail re-sort and readback")
+    details.add_argument("action", choices=("load", "reorder", "read", "export", "bench"),
+                         help="load JSON details; reorder build the order index; read one page; "
+                              "export JSONL; bench generate N rows and measure time/RSS")
+    details.add_argument("input", nargs="?", help="JSON file with {\"details\": [...]} for load")
+    details.add_argument("--key", default="sort_key", choices=("sort_key", "id"), help="ordering key")
+    details.add_argument("--descending", action="store_true", help="sort descending")
+    details.add_argument("--offset", type=int, default=0)
+    details.add_argument("--limit", type=int, default=500)
+    details.add_argument("--out", help="export JSONL destination (omit for stdout)")
+    details.add_argument("--rows", type=int, default=200_000, help="bench row count")
     metrics = commands.add_parser("measurements", help="Read indicators for a released version")
     metrics.add_argument("generation", type=int)
     changes = commands.add_parser("deltas", help="Page through staged change metadata")

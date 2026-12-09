@@ -17,8 +17,17 @@
 | POST | /v1/publish | revision、expected_generation、可选校验字段 |
 | POST | /v1/rollback | expected_generation、target_generation |
 | POST | /v1/operate | command、payload、expected_generation |
+| POST | /v1/details/load | 1–2000 条明细 `{details:[{id,sort_key,...}]}`，按 id  upsert |
+| POST | /v1/details/reorder | `{key:"sort_key"|"id", descending:false}`，建立排序索引并返回行数 |
+| GET | /v1/details/read | key、descending、offset、limit，返回重排后的一页明细 |
 | GET | /v1/audit | after |
 | GET | /v1/measurements | generation |
+
+`/v1/operate` 支持的业务命令见 `/v1/profile` 的 `operations`：`record_production_run`
+（单批补录，payload 含 `id`、`run_id`、`pages`、`minutes`，可选 `segment_id`；同一
+`run_id` 同内容重放只计一次）、`backfill_production_segment`（整段多批一次提交，
+payload 含 `id`、`segment_id`、`batches:[{run_id,pages,minutes}]`，整段原子生效）、
+`commit_proof`、`release_proof`、`record_delivery_metric`。
 
 变更请求需指定 Idempotency-Key。同账号使用相同键重放内容会读回原结果。换内容须换键。
 输入错误、未授权、版本冲突分别返回 400、401/403、409。错误响应带 error 和 message。

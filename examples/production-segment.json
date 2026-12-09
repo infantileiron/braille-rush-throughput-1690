@@ -1,0 +1,20 @@
+{
+  "command": "backfill_production_segment",
+  "payload": {
+    "id": "VN-101",
+    "segment_id": "SEG-20261209-AM",
+    "batches": [
+      {
+        "run_id": "RUN-0911-B1",
+        "pages": 120,
+        "minutes": 60
+      },
+      {
+        "run_id": "RUN-0911-B2",
+        "pages": 120,
+        "minutes": 60
+      }
+    ]
+  },
+  "expected_generation": 1
+}

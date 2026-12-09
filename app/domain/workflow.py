@@ -5,6 +5,8 @@ from . import throughput
 
 
 TICKET = re.compile(r"[A-Z0-9-]{3,40}")
+BATCH_ID = throughput.BATCH_ID
+MAX_SEGMENT_BATCHES = 500
 
 
 def _vendor(records, identity):
@@ -14,20 +16,88 @@ def _vendor(records, identity):
     return row
 
 
+def _batch_identity(value, field="run_id"):
+    if not isinstance(value, str) or not BATCH_ID.fullmatch(value):
+        raise ValueError(f"invalid production {field}")
+    return value
+
+
+def _segment_identity(value):
+    if value is None:
+        return None
+    if not isinstance(value, str) or not BATCH_ID.fullmatch(value):
+        raise ValueError("invalid production segment id")
+    return value
+
+
+def _production_response(vendor, summary, *, run_id=None, segment_id=None,
+                         status="recorded", pages=None, minutes=None, extra=None):
+    response = {"id": vendor["id"], "status": status,
+                "pages_per_hour": throughput.estimate({**vendor, "production": summary}),
+                "totals": {"pages": summary["pages"], "minutes": summary["minutes"],
+                           "batches": summary["runs"]}}
+    if run_id is not None:
+        response["run_id"] = run_id
+        response["pages"] = pages
+        response["minutes"] = minutes
+    if segment_id is not None:
+        response["segment_id"] = segment_id
+        view = throughput.segment_view(summary, segment_id)
+        if view is not None:
+            response["segment"] = {"pages": view["pages"], "minutes": view["minutes"],
+                                   "batches": view["runs"], "pages_per_hour": view["rate"]}
+    if extra:
+        response.update(extra)
+    return response
+
+
 def apply(command, payload, records, policy, context):
     config = settings(policy)
     if command == "record_production_run":
         vendor = _vendor(records, payload.get("id"))
-        run_id = payload.get("run_id")
-        if not isinstance(run_id, str) or not TICKET.fullmatch(run_id):
-            raise ValueError("invalid production run id")
+        run_id = _batch_identity(payload.get("run_id"))
+        segment_id = _segment_identity(payload.get("segment_id"))
         pages = integer(payload.get("pages"), 1, 2000, "pages")
         minutes = integer(payload.get("minutes"), 1, 1440, "minutes")
-        summary = throughput.record(vendor, run_id, pages, minutes)
+        summary, status = throughput.apply_batch(vendor.get("production"), run_id, pages, minutes, segment_id)
         updated = {**vendor, "production": summary}
         return {"changes": [updated],
-                "response": {"id": vendor["id"], "run_id": run_id, "pages": pages,
-                             "minutes": minutes, "pages_per_hour": throughput.estimate(updated)}}
+                "response": _production_response(
+                    vendor, summary, run_id=run_id, segment_id=segment_id,
+                    status="already_recorded" if status == "duplicate" else "recorded",
+                    pages=pages, minutes=minutes)}
+    if command in ("backfill_production_segment", "record_production_segment"):
+        vendor = _vendor(records, payload.get("id"))
+        segment_id = _segment_identity(payload.get("segment_id"))
+        if segment_id is None:
+            raise ValueError("production segment requires segment_id")
+        batches = payload.get("batches")
+        if not isinstance(batches, list) or not 1 <= len(batches) <= MAX_SEGMENT_BATCHES:
+            raise ValueError(f"batches must be a list of 1–{MAX_SEGMENT_BATCHES} production batches")
+        # Validate and fold every batch into one ledger before emitting any
+        # change, so a bad batch rolls the whole segment submission back.
+        summary = throughput.clone_ledger(vendor.get("production"))
+        outcomes = []
+        for index, item in enumerate(batches):
+            if not isinstance(item, dict):
+                raise ValueError(f"batches[{index}] must be an object")
+            run_id = _batch_identity(item.get("run_id"), f"batches[{index}].run_id")
+            batch_segment = _segment_identity(item.get("segment_id", segment_id))
+            if batch_segment != segment_id:
+                raise ValueError(f"batches[{index}] segment does not match the segment id")
+            pages = integer(item.get("pages"), 1, 2000, "pages")
+            minutes = integer(item.get("minutes"), 1, 1440, "minutes")
+            summary, status = throughput.apply_batch(summary, run_id, pages, minutes, segment_id)
+            outcomes.append({"run_id": run_id, "status": "duplicate" if status == "duplicate" else "recorded"})
+        updated = {**vendor, "production": summary}
+        recorded = sum(item["status"] == "recorded" for item in outcomes)
+        return {"changes": [updated],
+                "response": _production_response(
+                    vendor, summary, segment_id=segment_id,
+                    status="recorded" if recorded else "already_recorded",
+                    extra={"batches": len(outcomes), "recorded_batches": recorded,
+                           "replayed_batches": len(outcomes) - recorded,
+                           "batch_results": outcomes})}
     if command == "record_delivery_metric":
         vendor = _vendor(records, payload.get("id"))
         sample = integer(payload.get("sample_size"), 10, 10000, "sample_size")

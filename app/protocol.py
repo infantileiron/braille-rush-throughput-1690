@@ -51,6 +51,16 @@ def dispatch_get(service, actor, path, query):
     if path == "/v1/deltas":
         return service.deltas(actor, query_integer(query, "after", 0),
                               query_integer(query, "ceiling", optional=True), query_integer(query, "limit", 25))
+    if path == "/v1/details/read":
+        key = query.get("key", "sort_key")
+        if key not in ("sort_key", "id"):
+            raise BusinessError("Invalid details sort key")
+        descending_raw = query.get("descending", "false")
+        if descending_raw not in ("true", "false"):
+            raise BusinessError("descending must be true or false")
+        return service.details_read(
+            actor, key, descending_raw == "true",
+            query_integer(query, "offset", 0), query_integer(query, "limit", 500))
     if path == "/v1/audit":
         return {"events": service.events(actor, query_integer(query, "after", 0))}
     if path == "/v1/measurements":
@@ -65,6 +75,10 @@ def dispatch_post(service, actor, path, payload, key):
         return service.preview(actor, payload)
     if path == "/v1/feedback":
         return service.add_feedback(actor, payload)
+    if path == "/v1/details/load":
+        return service.details_load(actor, payload)
+    if path == "/v1/details/reorder":
+        return service.details_reorder(actor, payload)
     commands = {"ingest", "stage", "publish", "rollback", "operate"}
     prefix = "/v1/"
     if path.startswith(prefix) and path[len(prefix):] in commands:

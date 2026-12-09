@@ -1,4 +1,4 @@
-from app import deltas, feedback, inventory, journal, observability, policies, release_checks, releases
+from app import deltas, details as details_mod, feedback, inventory, journal, observability, policies, release_checks, releases
 from app.access import Actor
 from app.db import Store
 from app.domain.contracts import COMMANDS, DEMOS, OTHER_POLICY, POLICY, PROFILE, RECORDS
@@ -60,6 +60,31 @@ class CatalogService:
         actor.require("preview")
         with self.store.transaction() as db:
             return deltas.changes_page(db, after, ceiling, limit)
+
+    def details_load(self, actor, payload):
+        actor.require("edit")
+        body = object_value(payload, "details request")
+        rows = body.get("details")
+        if not isinstance(rows, list) or not 1 <= len(rows) <= details_mod.LOAD_LIMIT:
+            raise BusinessError(f"details must be a list of 1–{details_mod.LOAD_LIMIT} rows")
+        with self.store.transaction(write=True) as db:
+            return details_mod.insert_many(db, rows)
+
+    def details_reorder(self, actor, payload):
+        actor.require("edit")
+        body = object_value(payload, "details reorder request")
+        with self.store.transaction(write=True) as db:
+            return details_mod.reorder(db, body.get("key", "sort_key"), body.get("descending", False))
+
+    def details_read(self, actor, key="sort_key", descending=False, offset=0, limit=500):
+        actor.require("search")
+        with self.store.transaction() as db:
+            return details_mod.read_page(db, key, descending, offset, limit)
+
+    def details_export(self, actor, output, key="sort_key", descending=False):
+        actor.require("search")
+        with self.store.transaction() as db:
+            return details_mod.export_jsonl(db, output, key, descending)
 
     def events(self, actor, after=0):
         actor.require("audit")
