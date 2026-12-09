@@ -1,0 +1,14 @@
+{
+  "command": "commit_proof",
+  "payload": {
+    "text": "触读清样",
+    "language": "zh",
+    "duplex": true,
+    "pages": 65,
+    "minute": 540,
+    "deadline": 675,
+    "id": "VN-101",
+    "ticket": "PRF-11"
+  },
+  "expected_generation": 1
+}
